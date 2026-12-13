@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Weekly dinner planner</title>
-<meta name="claude:search" content="A weekly dinner planner for three people. Each week it offers 14 dinner recipes across chicken, turkey, beef, pork, lamb and fish, you pick one per night, and it builds a supermarket shopping list rounded to pack sizes with rough prices against a weekly budget. It learns from skipped recipes, supports favourites, takeaway nights, disabled nights and carrying ingredients over to next week. Similar to a meal planner or meal prep app.">
+<meta name="claude:search" content="A weekly dinner planner for a household of 1 to 8 people. Each week it offers 14 dinner recipes across chicken, turkey, beef, pork, lamb and fish, you pick one per night, and it builds a supermarket shopping list rounded to pack sizes with rough prices against a weekly budget. It learns from skipped recipes, supports favourites, takeaway nights, disabled nights and carrying ingredients over to next week, plus a settings screen for household size and backups. Similar to a meal planner or meal prep app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -87,6 +87,14 @@ details p{font-size:15px;margin-top:6px}
 .learn div{background:var(--card);border-radius:14px;padding:12px;font-size:15px}
 .learn b{display:block;margin-bottom:4px}
 footer{border-top:2px solid var(--line)}
+.set{max-width:760px;display:grid;gap:22px}
+.sbox{border:2px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px}
+.sizes{display:flex;flex-wrap:wrap;gap:8px}
+.sizes button{min-width:52px;font-size:17px}
+.sizes button[aria-pressed=true]{background:var(--tom);border-color:var(--tom);color:#fff}
+.bk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.bk b{display:block}
+[hidden]{display:none!important}
 dialog{border:0;border-radius:20px;padding:0;width:min(560px,94vw);max-height:86vh;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0008}
 .dh{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--bg)}
@@ -101,11 +109,12 @@ dialog::backdrop{background:#0008}
 <body>
 <header class="band"><div class="wrap">
   <h1>Weekly dinner planner</h1>
-  <p>Pick 7 dinners for 3 from this week's 14. The shopping list builds itself in Asda pack sizes, and recipes you keep skipping come up less often.</p>
-  <div class="tabs" id="tabs"></div>
+  <p id="lede">Pick 7 dinners from this week's 14. The shopping list builds itself in Asda pack sizes, and recipes you keep skipping come up less often.</p>
+  <div class="tabs"><span id="tabs" style="display:contents"></span><button id="bSet" data-a="settings">Settings</button></div>
   <div class="figs" id="figs"></div>
 </div></header>
 
+<div id="planner">
 <main>
 <section class="band"><div class="wrap cols">
   <div>
@@ -136,12 +145,30 @@ dialog::backdrop{background:#0008}
 </main>
 
 <footer class="band"><div class="wrap acts">
-  <p class="mut" style="flex:1 1 300px">Everything is saved in this phone's browser only. Clearing browser data wipes the history, so keep a backup now and then.</p>
-  <button id="bExport">Back up</button><button id="bImport">Restore</button>
+  <p class="mut" style="flex:1 1 300px">Everything is saved on this device only. Clearing its data wipes the history, so keep a backup now and then.</p>
+  <button data-a="settings">Settings and backups</button>
 </div></footer>
+</div>
+
+<section class="band" id="setup" hidden><div class="wrap set">
+  <div><button class="sm" data-a="back">← Back to planner</button></div>
+  <h2>Settings</h2>
+  <div class="sbox">
+    <h3>Household size</h3>
+    <p class="mut">Every recipe, the shopping list and the budget scale to this many people. Changing it resets what the planner has learned.</p>
+    <div class="sizes" id="sizes"></div>
+  </div>
+  <div class="sbox">
+    <h3>Backups</h3>
+    <p class="mut">A backup holds everything: household size, budget, favourites, what the planner has learned and your weekly plans. Backups are kept inside the app. Copy one out as text too, in case the app's data is ever cleared.</p>
+    <div class="acts"><button class="pri" data-a="bknow">Back up now</button><button data-a="bkcopy">Copy backup as text</button><button data-a="bkpaste">Restore from text</button></div>
+    <div id="bklist"></div>
+  </div>
+</div></section>
 
 <dialog id="pick"><div class="dh"><h3 id="pickT">Choose dinner</h3><button class="sm" id="pickX">Close</button></div><div class="dl" id="pickL"></div></dialog>
 <dialog id="bak"><div class="dh"><h3 id="bakT">Back up</h3><button class="sm" id="bakX">Close</button></div><div class="dl"><p class="mut" id="bakP"></p><textarea id="bakTx" rows="8" spellcheck="false"></textarea><div class="acts"><button class="pri" id="bakGo">Copy</button></div></div></dialog>
+<dialog id="ask"><div class="dh"><h3 id="askT"></h3></div><div class="dl"><div id="askB"></div><div class="acts" id="askA"></div></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -226,7 +253,13 @@ const money=v=>'£'+v.toFixed(2);
 const shortDate=k=>parse(k).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 
 let S;
-function blank(){return {v:1,budget:60,w:{},fav:{},weeks:{}}}
+function blank(){return {v:1,hh:3,budget:60,w:{},fav:{},weeks:{}}}
+const F=()=>(S.hh||3)/3;
+const people=n=>n+(n===1?' person':' people');
+const BKEY='dinnerPlanner.backups';
+function loadB(){try{return JSON.parse(localStorage.getItem(BKEY)||'[]')}catch(e){return []}}
+function saveB(b){try{localStorage.setItem(BKEY,JSON.stringify(b.slice(0,20)))}catch(e){toast('Could not save the backup on this device')}}
+function makeBackup(label){const b=loadB();b.unshift({t:Date.now(),label,hh:S.hh||3,data:JSON.stringify(S)});saveB(b)}
 function load(){try{const t=localStorage.getItem(KEY);return t?Object.assign(blank(),JSON.parse(t)):blank()}catch(e){return blank()}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const wt=id=>S.w[id]??1;
@@ -271,13 +304,13 @@ function snap(){undo.push(JSON.stringify(S));if(undo.length>30)undo.shift()}
 function toast(t,canUndo){const el=$('toast');el.innerHTML=esc(t);el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2600)}
 
 function fmtNeed(q,u){
-  if(u==='g'||u==='ml'){return q>=1000?(+(q/1000).toFixed(2))+(u==='g'?'kg':'L'):Math.round(q)+u}
-  const v=+q.toFixed(2);return u==='tin'?v+(v===1?' tin':' tins'):u==='clove'?v+(v===1?' clove':' cloves'):String(v);
+  if(u==='g'||u==='ml'){q=q>=20?Math.round(q/5)*5:Math.round(q);return q>=1000?(+(q/1000).toFixed(2))+(u==='g'?'kg':'L'):q+u}
+  const v=Math.ceil(q*2-1e-9)/2;return u==='tin'?v+(v===1?' tin':' tins'):u==='clove'?v+(v===1?' clove':' cloves'):String(v);
 }
 function list(k){
   const w=wk(k),need={},staples=new Set();
-  for(let n=0;n<7;n++){const id=w.plan[n];if(!id||w.off[n])continue;const r=RB[id];for(const i in r.i)need[i]=(need[i]||0)+r.i[i];r.s.split(', ').forEach(s=>staples.add(s))}
-  const cin={};for(const c of carriedInto(k)){const r=RB[c.id];for(const i in r.i)cin[i]=(cin[i]||0)+r.i[i]}
+  for(let n=0;n<7;n++){const id=w.plan[n];if(!id||w.off[n])continue;const r=RB[id];for(const i in r.i)need[i]=(need[i]||0)+r.i[i]*F();r.s.split(', ').forEach(s=>staples.add(s))}
+  const cin={};for(const c of carriedInto(k)){const r=RB[c.id];for(const i in r.i)cin[i]=(cin[i]||0)+r.i[i]*F()}
   const items=[];
   for(const i in need){
     let q=need[i];const used=w.cok[i]&&cin[i]?Math.min(q,cin[i]):0;q-=used;
@@ -327,7 +360,7 @@ function renderNights(){
   }).join('');
 }
 function recipeDetails(r){
-  return `<details><summary>Ingredients & method</summary><ul>${Object.entries(r.i).map(([i,q])=>`<li>${esc(fmtNeed(q,I[i][3]))} ${esc(I[i][0].toLowerCase())}</li>`).join('')}<li class="mut">From the cupboard: ${esc(r.s)}</li></ul><p>${esc(r.h)}</p><p><a href="https://www.bbcgoodfood.com/search?q=${encodeURIComponent(r.n)}" target="_blank" rel="noopener">Find similar on BBC Good Food</a></p></details>`;
+  return `<details><summary>Ingredients for ${people(S.hh||3)} & method</summary><ul>${Object.entries(r.i).map(([i,q])=>`<li>${esc(fmtNeed(q*F(),I[i][3]))} ${esc(I[i][0].toLowerCase())}</li>`).join('')}<li class="mut">From the cupboard: ${esc(r.s)}</li></ul><p>${esc(r.h)}</p><p><a href="https://www.bbcgoodfood.com/search?q=${encodeURIComponent(r.n)}" target="_blank" rel="noopener">Find similar on BBC Good Food</a></p></details>`;
 }
 function renderOffer(){
   const w=wk(view);ensureOffer(view);
@@ -374,11 +407,49 @@ function renderLearn(){
     const r=last.result;
     h=r.none?`<div><b>Last week</b>No dinners picked, so nothing changed.</div>`:
       `<div><b>Picked last week, up</b>${nm(r.p.filter(id=>!S.fav[id]))}</div><div><b>Skipped last week, down</b>${nm(r.s.filter(id=>!S.fav[id]))}</div><div><b>Unchanged (takeaway or ★)</b>${nm([...r.n,...r.p,...r.s].filter((id,j,a)=>a.indexOf(id)===j&&(r.n.includes(id)||S.fav[id])))}</div>`;
-  } else h=`<div><b>No finished weeks yet</b>Your first update happens after Sunday ${esc(shortDate(addDays(today,6)))}.</div>`;
+  } else if(S.reset) h=`<div><b>Learning was reset on ${esc(S.reset.d)}</b>The household changed from ${S.reset.from} to ${S.reset.to}, so every recipe started again at the same popularity. Favourites were kept.</div>`;
+  else h=`<div><b>No finished weeks yet</b>Your first update happens after Sunday ${esc(shortDate(addDays(today,6)))}.</div>`;
   $('learn').innerHTML=h;
   $('pool').innerHTML=Object.keys(MEATS).map(m=>R.filter(r=>r.m===m).map(r=>`<div class="pr-row"><span>${meatTag(m)}<br>${esc(r.n)}</span><span class="bar${S.fav[r.id]?' fz':''}" title="Popularity ${wt(r.id).toFixed(2)}"><i style="width:${Math.max(4,wt(r.id)/4*100)}%"></i></span><button class="star" data-a="fav" data-id="${r.id}" aria-pressed="${!!S.fav[r.id]}" aria-label="Favourite ${esc(r.n)}">${S.fav[r.id]?'★':'☆'}</button></div>`).join('')).join('');
 }
-function render(){renderTabs();ensureOffer(view);renderNights();renderOffer();renderShop();renderLearn();save()}
+function renderSetup(){
+  $('sizes').innerHTML=[1,2,3,4,5,6,7,8].map(n=>`<button data-a="size" data-v="${n}" aria-pressed="${n===(S.hh||3)}" aria-label="${people(n)}">${n}</button>`).join('');
+  const b=loadB(),fmt=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  $('bklist').innerHTML=b.length?b.map((x,j)=>`<div class="bk"><div><b>${esc(x.label)}</b><span class="mut">${esc(fmt(x.t))} · household of ${esc(x.hh)}</span></div><div class="acts"><button class="sm" data-a="bkr" data-v="${j}">Restore</button><button class="sm" data-a="bkd" data-v="${j}">Delete</button></div></div>`).join(''):'<p class="mut">No backups saved yet.</p>';
+}
+function showView(){
+  const set=location.hash==='#household';
+  $('planner').hidden=set;$('setup').hidden=!set;$('tabs').hidden=set;$('figs').hidden=set;$('bSet').hidden=set;
+  if(set)renderSetup();
+}
+let askFns=[];
+function ask(title,body,btns){
+  $('askT').textContent=title;$('askB').innerHTML=body;askFns=btns.map(x=>x.fn||null);
+  $('askA').innerHTML=btns.map((x,j)=>`<button class="${x.cls||''}" data-ask="${j}">${esc(x.t)}</button>`).join('');
+  $('ask').showModal();
+}
+function applySize(n){
+  const old=S.hh||3;snap();
+  S.budget=Math.round(S.budget*n/old*100)/100;S.hh=n;S.w={};
+  for(const k in S.weeks)delete S.weeks[k].result;
+  S.reset={d:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),from:old,to:n};
+  render();toast('Household set to '+people(n)+'. Learning reset.');
+}
+function setSize(n){
+  const old=S.hh||3;if(n===old)return;
+  ask('Change household from '+old+' to '+n+'?',
+   `<p>All recipes, shopping lists and the budget will scale to ${esc(people(n))}. Your budget changes from ${money(S.budget)} to ${money(Math.round(S.budget*n/old*100)/100)}.</p>
+    <p style="margin-top:10px"><b class="over-msg">Everything the planner has learned will be reset.</b> All 35 recipes go back to equal popularity. Favourites and your weekly plans are kept.</p>
+    <p class="mut" style="margin-top:10px">A backup lets you go back to your current setup and learning from Settings at any time.</p>`,
+   [{t:'Back up, then change',cls:'pri',fn:()=>{makeBackup('Before household changed from '+old+' to '+n);applySize(n);renderSetup()}},
+    {t:'Change without backup',fn:()=>{applySize(n);renderSetup()}},{t:'Cancel'}]);
+}
+function restoreData(raw,label){
+  let d;try{d=JSON.parse(raw);if(!d||typeof d!=='object'||!d.weeks||!d.w)throw 0}catch(e){toast("That doesn't look like a backup");return}
+  ask('Restore this backup?',`<p>This brings back <b>${esc(label)}</b>: household of ${esc(d.hh||3)}, budget ${money(+d.budget||0)}, favourites, what the planner had learned, and plans.</p><p class="mut" style="margin-top:10px">Your current data is backed up first, so you can switch back.</p>`,
+   [{t:'Restore',cls:'pri',fn:()=>{makeBackup('Before restoring “'+label+'”');snap();S=Object.assign(blank(),d);settle();render();renderSetup();toast('Backup restored')}},{t:'Cancel'}]);
+}
+function render(){$('lede').textContent=`Pick 7 dinners for ${people(S.hh||3)} from this week's 14. The shopping list builds itself in Asda pack sizes, and recipes you keep skipping come up less often.`;renderTabs();ensureOffer(view);renderNights();renderOffer();renderShop();renderLearn();save()}
 
 function openPick(n,all){
   const w=wk(view);const cur=w.plan[n];
@@ -395,7 +466,17 @@ function copyText(t){
 function fallback(t){$('bakT').textContent='Copy this';$('bakP').textContent='Select all and copy.';$('bakTx').value=t;$('bakGo').dataset.m='copy';$('bak').showModal();$('bakTx').select()}
 
 document.addEventListener('click',e=>{
+  const q=e.target.closest('[data-ask]');if(q){const f=askFns[+q.dataset.ask];$('ask').close();if(f)f();return}
   const b=e.target.closest('[data-a],[data-k],[data-p],[data-pa]');if(!b)return;
+  const sa=b.dataset.a,v=+b.dataset.v;
+  if(sa==='settings'){location.hash='household';return}
+  if(sa==='back'){if(cameFromPlanner)history.back();else location.hash='planner';return}
+  if(sa==='size')return setSize(v);
+  if(sa==='bknow'){makeBackup('Saved by hand');renderSetup();toast('Backup saved');return}
+  if(sa==='bkcopy'){$('bakT').textContent='Copy backup';$('bakP').textContent='Copy this text and keep it somewhere safe, like a note or an email to yourself. Paste it into Restore from text to bring everything back.';$('bakTx').value=JSON.stringify(S);$('bakGo').textContent='Copy';$('bakGo').dataset.m='copy';$('bak').showModal();return}
+  if(sa==='bkpaste'){$('bakT').textContent='Restore from text';$('bakP').textContent='Paste a backup you copied earlier.';$('bakTx').value='';$('bakGo').textContent='Restore';$('bakGo').dataset.m='restore';$('bak').showModal();return}
+  if(sa==='bkr'){const x=loadB()[v];if(x)restoreData(x.data,x.label);return}
+  if(sa==='bkd'){const x=loadB()[v];if(x)ask('Delete this backup?','<p>'+esc(x.label)+'</p>',[{t:'Delete',cls:'pri',fn:()=>{const b2=loadB();b2.splice(v,1);saveB(b2);renderSetup();toast('Backup deleted')}},{t:'Cancel'}]);return}
   if(b.dataset.k){view=b.dataset.k;render();return}
   const w=wk(view),n=+b.dataset.n;
   if(b.dataset.p){snap();w.plan[n]=b.dataset.p;$('pick').close();render();return}
@@ -432,15 +513,15 @@ document.addEventListener('change',e=>{
 $('bUndo').onclick=()=>{if(!undo.length)return toast('Nothing to undo');S=JSON.parse(undo.pop());render();toast('Undone')};
 $('pickX').onclick=()=>$('pick').close();
 $('bakX').onclick=()=>$('bak').close();
-$('bExport').onclick=()=>{$('bakT').textContent='Back up';$('bakP').textContent='Copy this text and keep it somewhere safe, like a note. Paste it into Restore to bring everything back.';$('bakTx').value=JSON.stringify(S);$('bakGo').textContent='Copy';$('bakGo').dataset.m='copy';$('bak').showModal()};
-$('bImport').onclick=()=>{$('bakT').textContent='Restore';$('bakP').textContent='Paste a backup here. It replaces everything currently saved.';$('bakTx').value='';$('bakGo').textContent='Restore';$('bakGo').dataset.m='restore';$('bak').showModal()};
 $('bakGo').onclick=()=>{
   if($('bakGo').dataset.m==='copy'){const t=$('bakTx').value;try{navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>{$('bakTx').select();toast('Select all and copy')})}catch(e){$('bakTx').select()}return}
-  try{const d=JSON.parse($('bakTx').value);if(!d||typeof d!=='object'||!d.weeks)throw 0;snap();S=Object.assign(blank(),d);settle();$('bak').close();render();toast('Restored')}catch(e){toast("That doesn't look like a backup")}
+  const raw=$('bakTx').value;$('bak').close();restoreData(raw,'pasted backup');
 };
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&undo.length&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){S=JSON.parse(undo.pop());render();toast('Undone')}});
 
-S=load();settle();render();
+let cameFromPlanner=false;
+window.addEventListener('hashchange',e=>{cameFromPlanner=location.hash==='#household'&&!/#household$/.test(e.oldURL);showView();window.scrollTo(0,0)});
+S=load();settle();render();showView();
 window.claude?.hot?.snapshot?.(()=>({view}));
 }
 </script>
