@@ -9,3 +9,10 @@ Download `DinnerPlanner.apk` from the latest release on your phone and open it. 
 ## Build
 
 `index.html` is the whole app. `android/build.sh` wraps it into a signed APK (needs `aapt`, `dalvik-exchange`, `zipalign`, `apksigner`, `android-sdk-platform-23` and a JDK, all from Ubuntu's apt). The signing keystore is not in the repo, so keep your own copy.
+
+## Updates
+
+The app checks this repository's `main` branch each time it opens.
+
+- **Planner changes:** edit `index.html` and push to `main`. Installed apps download it in the background and offer "Reload now". No reinstall needed.
+- **App changes** (anything under `android/`): raise `versionCode` and `versionName` in `android/AndroidManifest.xml`, run `android/build.sh` with the **same** `release.keystore`, set `version.json` to the same `versionCode`, then commit `DinnerPlanner.apk` and `version.json` together. Installed apps offer "Install" and Android asks to confirm. An APK signed with a different key will not install over the old one.

@@ -4,14 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 rm -rf build gen obj && mkdir -p build gen obj assets
-# Page copy for the app: use the native clipboard bridge when present.
-python3 - <<'PY'
-s=open('../index.html').read()
-s=s.replace("const done=()=>toast('Copied');","const done=()=>toast('Copied');\n  if(window.Android){Android.copy(t);return done()}")
-s=s.replace("if($('bakGo').dataset.m==='copy'){const t=$('bakTx').value;","if($('bakGo').dataset.m==='copy'){const t=$('bakTx').value;if(window.Android){Android.copy(t);return toast('Copied')}")
-assert s.count('window.Android')==2
-open('assets/index.html','w').write(s)
-PY
+cp ../index.html assets/index.html
 aapt package -f -m -0 arsc -M AndroidManifest.xml -S res -A assets -I $JAR -J gen -F build/unsigned.apk
 javac -nowarn --release 8 -classpath $JAR -d obj $(find src gen -name '*.java') 2>&1 | grep -v -e '^warning' -e 'Picked up' || true
 dalvik-exchange --dex --output=build/classes.dex obj

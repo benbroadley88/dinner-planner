@@ -95,6 +95,10 @@ footer{border-top:2px solid var(--line)}
 .bk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .bk b{display:block}
 [hidden]{display:none!important}
+.upd{background:var(--ink);color:var(--bg);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px max(5vw,16px)}
+.upd span{flex:1 1 220px}
+.upd button{border-color:var(--bg);background:transparent;color:var(--bg)}
+.upd button.pri{background:var(--tom);border-color:var(--tom);color:#fff}
 dialog{border:0;border-radius:20px;padding:0;width:min(560px,94vw);max-height:86vh;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0008}
 .dh{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--bg)}
@@ -107,6 +111,7 @@ dialog::backdrop{background:#0008}
 </style>
 </head>
 <body>
+<div class="upd" id="upd" hidden role="status"><span id="updT"></span><button class="sm pri" id="updGo"></button><button class="sm" id="updX">Later</button></div>
 <header class="band"><div class="wrap">
   <h1>Weekly dinner planner</h1>
   <p id="lede">Pick 7 dinners from this week's 14. The shopping list builds itself in Asda pack sizes, and recipes you keep skipping come up less often.</p>
@@ -163,6 +168,12 @@ dialog::backdrop{background:#0008}
     <p class="mut">A backup holds everything: household size, budget, favourites, what the planner has learned and your weekly plans. Backups are kept inside the app. Copy one out as text too, in case the app's data is ever cleared.</p>
     <div class="acts"><button class="pri" data-a="bknow">Back up now</button><button data-a="bkcopy">Copy backup as text</button><button data-a="bkpaste">Restore from text</button></div>
     <div id="bklist"></div>
+  </div>
+  <div class="sbox" id="updBox" hidden>
+    <h3>App updates</h3>
+    <p class="mut" id="updV"></p>
+    <p class="mut">The app checks GitHub each time it opens. New versions of the planner download by themselves and apply when you reload. Changes to the app itself need one tap on Android's Update prompt.</p>
+    <div class="acts"><button data-a="upchk">Check for updates</button></div>
   </div>
 </div></section>
 
@@ -417,10 +428,23 @@ function renderSetup(){
   const b=loadB(),fmt=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   $('bklist').innerHTML=b.length?b.map((x,j)=>`<div class="bk"><div><b>${esc(x.label)}</b><span class="mut">${esc(fmt(x.t))} · household of ${esc(x.hh)}</span></div><div class="acts"><button class="sm" data-a="bkr" data-v="${j}">Restore</button><button class="sm" data-a="bkd" data-v="${j}">Delete</button></div></div>`).join(''):'<p class="mut">No backups saved yet.</p>';
 }
+function updVisible(){if(window.Android&&Android.version){$('updBox').hidden=false;$('updV').textContent='Installed: version '+Android.version()}}
+window.onAppUpdate=(kind,msg)=>{
+  const bar=$('upd'),go=$('updGo');
+  if(kind==='none')return toast('You have the latest version');
+  if(kind==='error'){toast('Update '+msg);if(go.dataset.k==='apk'){go.hidden=false;$('updT').textContent='App update available. Try again?'}return}
+  go.dataset.k=kind;go.hidden=false;bar.hidden=false;
+  if(kind==='page'){$('updT').textContent='A new version of the planner has downloaded.';go.textContent='Reload now'}
+  else{$('updT').textContent='App update '+msg;go.textContent='Install'}
+};
+$('updGo').onclick=()=>{const k=$('updGo').dataset.k;
+  if(k==='page')Android.reload();
+  else{Android.installUpdate();$('updGo').hidden=true;$('updT').textContent='Downloading the update. Android will ask you to confirm.'}};
+$('updX').onclick=()=>{$('upd').hidden=true};
 function showView(){
   const set=location.hash==='#household';
   $('planner').hidden=set;$('setup').hidden=!set;$('tabs').hidden=set;$('figs').hidden=set;$('bSet').hidden=set;
-  if(set)renderSetup();
+  if(set){renderSetup();updVisible()}
 }
 let askFns=[];
 function ask(title,body,btns){
@@ -461,6 +485,7 @@ function openPick(n,all){
 }
 function copyText(t){
   const done=()=>toast('Copied');
+  if(window.Android){Android.copy(t);return done()}
   try{navigator.clipboard.writeText(t).then(done,()=>fallback(t))}catch(e){fallback(t)}
 }
 function fallback(t){$('bakT').textContent='Copy this';$('bakP').textContent='Select all and copy.';$('bakTx').value=t;$('bakGo').dataset.m='copy';$('bak').showModal();$('bakTx').select()}
@@ -472,6 +497,7 @@ document.addEventListener('click',e=>{
   if(sa==='settings'){location.hash='household';return}
   if(sa==='back'){if(cameFromPlanner)history.back();else location.hash='planner';return}
   if(sa==='size')return setSize(v);
+  if(sa==='upchk'){if(window.Android)Android.checkUpdates();toast('Checking GitHub…');return}
   if(sa==='bknow'){makeBackup('Saved by hand');renderSetup();toast('Backup saved');return}
   if(sa==='bkcopy'){$('bakT').textContent='Copy backup';$('bakP').textContent='Copy this text and keep it somewhere safe, like a note or an email to yourself. Paste it into Restore from text to bring everything back.';$('bakTx').value=JSON.stringify(S);$('bakGo').textContent='Copy';$('bakGo').dataset.m='copy';$('bak').showModal();return}
   if(sa==='bkpaste'){$('bakT').textContent='Restore from text';$('bakP').textContent='Paste a backup you copied earlier.';$('bakTx').value='';$('bakGo').textContent='Restore';$('bakGo').dataset.m='restore';$('bak').showModal();return}
@@ -514,7 +540,7 @@ $('bUndo').onclick=()=>{if(!undo.length)return toast('Nothing to undo');S=JSON.p
 $('pickX').onclick=()=>$('pick').close();
 $('bakX').onclick=()=>$('bak').close();
 $('bakGo').onclick=()=>{
-  if($('bakGo').dataset.m==='copy'){const t=$('bakTx').value;try{navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>{$('bakTx').select();toast('Select all and copy')})}catch(e){$('bakTx').select()}return}
+  if($('bakGo').dataset.m==='copy'){const t=$('bakTx').value;if(window.Android){Android.copy(t);return toast('Copied')}try{navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>{$('bakTx').select();toast('Select all and copy')})}catch(e){$('bakTx').select()}return}
   const raw=$('bakTx').value;$('bak').close();restoreData(raw,'pasted backup');
 };
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&undo.length&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){S=JSON.parse(undo.pop());render();toast('Undone')}});
