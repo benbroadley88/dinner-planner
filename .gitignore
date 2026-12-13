@@ -1,0 +1,6 @@
+android/build/
+android/gen/
+android/obj/
+android/assets/
+*.keystore
+*.idsig
