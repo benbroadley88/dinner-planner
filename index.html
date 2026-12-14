@@ -21,13 +21,22 @@ p{margin:0}
 .band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 header{background:var(--band);color:#fff}
-header p{opacity:.92;max-width:60ch;margin-top:8px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+header.band{padding-block:14px 16px}
+header h1{font-size:clamp(24px,5vw,34px)}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.nav a{display:grid;justify-items:center;gap:2px;padding:8px 2px 10px;min-height:60px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600}
+.nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav a[aria-current=page]{color:var(--tom)}
+.nav a[aria-current=page] svg{stroke-width:2.6}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tabs button{background:transparent;color:#fff;border:2px solid #ffffff88}
 .tabs button[aria-pressed=true]{background:#fff;color:var(--band);border-color:#fff}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-top:22px}
-.figs b{display:block;font:700 clamp(26px,4.5vw,36px)/1.05 Fraunces,Georgia,serif}
-.figs span{font-size:14px;opacity:.9}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.figs b{display:block;white-space:nowrap;font:700 clamp(17px,4.2vw,28px)/1.1 Fraunces,Georgia,serif}
+.figs span{display:block;line-height:1.25}
+.figs span{font-size:13px;opacity:.9}
 button,.btn{font:600 15px/1.2 Inter,system-ui,sans-serif;min-height:44px;padding:10px 16px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--herb);outline-offset:2px}
 button.pri{background:var(--tom);border-color:var(--tom);color:#fff}
@@ -106,7 +115,7 @@ dialog::backdrop{background:#0008}
 .dl{padding:8px 18px 18px;display:grid;gap:8px}
 .opt{text-align:left;border-radius:14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .opt.cur{border-color:var(--herb)}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:6;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -114,50 +123,39 @@ dialog::backdrop{background:#0008}
 <body>
 <div class="upd" id="upd" hidden role="status"><span id="updT"></span><button class="sm pri" id="updGo"></button><button class="sm" id="updX">Later</button></div>
 <header class="band"><div class="wrap">
-  <h1>Weekly dinner planner</h1>
-  <p id="lede">Pick 7 dinners from this week's 14. The shopping list builds itself in Asda pack sizes, and recipes you keep skipping come up less often.</p>
-  <div class="tabs"><span id="tabs" style="display:contents"></span><button id="bSet" data-a="settings">Settings</button></div>
+  <div class="hrow"><h1>Weekly dinner planner</h1><div class="tabs" id="tabs"></div></div>
   <div class="figs" id="figs"></div>
 </div></header>
 
-<div id="planner">
 <main>
-<section class="band"><div class="wrap cols">
-  <div>
-    <h2 id="weekTitle">This week</h2>
-    <p class="mut">Tap a night to choose its dinner. Mark a night <b>Not needed</b> before you shop to cut the budget. Use <b>Takeaway</b> after you've shopped: that recipe isn't counted as picked or skipped.</p>
-    <div class="acts" style="margin-top:10px"><button class="sm" id="bUndo">Undo last change</button></div>
-    <div class="nights" id="nights"></div>
-  </div>
-  <div>
-    <h2>Shopping list</h2>
-    <p class="mut">Rough prices based on typical Asda pack prices, so check the app for today's prices. Tap a name to search Asda.</p>
-    <div id="shop"></div>
-  </div>
+<section class="band pg" id="pg-week"><div class="wrap">
+  <h2 id="weekTitle">This week</h2>
+  <p class="mut" id="lede"></p>
+  <p class="mut">Mark a night <b>Not needed</b> before you shop to cut the budget. Use <b>Takeaway</b> after you've shopped: that recipe isn't counted as picked or skipped.</p>
+  <div class="acts" style="margin-top:10px"><button class="sm" id="bUndo">Undo last change</button></div>
+  <div class="nights" id="nights"></div>
 </div></section>
 
-<section class="band" style="background:var(--card)"><div class="wrap">
+<section class="band pg" id="pg-recipes" hidden><div class="wrap">
   <h2 id="offerTitle">This week's 14 to choose from</h2>
   <p class="mut">New recipes every week from TheMealDB, a free online recipe library, plus 35 built-in classics. Every meat appears at least once, and nothing repeats until you've been offered the whole library. ★ keeps a recipe in permanent rotation: it's offered every week and its popularity stays frozen (up to 10).</p>
   <div class="offer" id="offer"></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band pg" id="pg-shop" hidden><div class="wrap">
+  <h2>Shopping list</h2>
+  <p class="mut">Rough prices based on typical Asda pack prices, so check the app for today's prices. Tap a name to search Asda.</p>
+  <div id="shop"></div>
+</div></section>
+
+<section class="band pg" id="pg-learning" hidden><div class="wrap">
   <h2>How the planner is learning</h2>
   <p class="mut">Each Sunday night, recipes you picked gain popularity and recipes you skipped lose it. A week with no picks changes nothing. Starred recipes never change.</p>
   <div class="learn" id="learn"></div>
   <div class="pool" id="pool"></div>
 </div></section>
-</main>
 
-<footer class="band"><div class="wrap acts">
-  <p class="mut" style="flex:1 1 300px">Everything is saved on this device only. Clearing its data wipes the history, so keep a backup now and then.</p>
-  <button data-a="settings">Settings and backups</button>
-</div></footer>
-</div>
-
-<section class="band" id="setup" hidden><div class="wrap set">
-  <div><button class="sm" data-a="back">← Back to planner</button></div>
+<section class="band pg" id="pg-household" hidden><div class="wrap set">
   <h2>Settings</h2>
   <div class="sbox">
     <h3>Household size</h3>
@@ -177,6 +175,8 @@ dialog::backdrop{background:#0008}
     <div class="acts"><button data-a="upchk">Check for updates</button></div>
   </div>
 </div></section>
+</main>
+<nav class="nav" aria-label="Pages"><a href="#week" data-pg="week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/></svg><span>Week</span></a><a href="#recipes" data-pg="recipes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v8a3 3 0 0 0 6 0V3M8 3v18M17 3c-2 2-2 7 0 9v9"/></svg><span>Recipes</span></a><a href="#shop" data-pg="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2 11h11l2-8H6.5M9 20h.01M17 20h.01"/></svg><span>Shopping</span></a><a href="#learning" data-pg="learning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Learning</span></a><a href="#household" data-pg="household"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg><span>Settings</span></a></nav>
 
 <dialog id="pick"><div class="dh"><h3 id="pickT">Choose dinner</h3><button class="sm" id="pickX">Close</button></div><div class="dl" id="pickL"></div></dialog>
 <dialog id="bak"><div class="dh"><h3 id="bakT">Back up</h3><button class="sm" id="bakX">Close</button></div><div class="dl"><p class="mut" id="bakP"></p><textarea id="bakTx" rows="8" spellcheck="false"></textarea><div class="acts"><button class="pri" id="bakGo">Copy</button></div></div></dialog>
@@ -478,10 +478,10 @@ function renderTabs(){
 }
 function renderFigs(T){
   $('figs').innerHTML=[
-    [T.picked+' of '+T.nightsOn,'dinners picked'],
-    [money(T.cost),'rough shop total'],
-    [money(T.budget),'budget for '+T.nightsOn+' night'+(T.nightsOn===1?'':'s')],
-    [T.cost>T.budget?money(T.cost-T.budget)+' over':money(T.budget-T.cost)+' left','against budget']
+    [T.picked+'/'+T.nightsOn,'picked'],
+    [money(T.cost),'shop total'],
+    [money(T.budget),'budget'],
+    [money(Math.abs(T.budget-T.cost)),T.cost>T.budget?'over budget':'left']
   ].map(f=>`<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
 }
 function meatTag(m){return `<span class="chip"><i class="dot" style="background:${MEATS[m][1]}"></i>${MEATS[m][0]}</span>`}
@@ -582,10 +582,13 @@ $('updGo').onclick=()=>{const k=$('updGo').dataset.k;
   if(k==='page')Android.reload();
   else{Android.installUpdate();$('updGo').hidden=true;$('updT').textContent='Downloading the update. Android will ask you to confirm.'}};
 $('updX').onclick=()=>{$('upd').hidden=true};
+const PAGES=['week','recipes','shop','learning','household'];
 function showView(){
-  const set=location.hash==='#household';
-  $('planner').hidden=set;$('setup').hidden=!set;$('tabs').hidden=set;$('figs').hidden=set;$('bSet').hidden=set;
-  if(set){renderSetup();updVisible()}
+  const pg=PAGES.includes(location.hash.slice(1))?location.hash.slice(1):'week';
+  for(const k of PAGES)$('pg-'+k).hidden=k!==pg;
+  document.querySelectorAll('.nav a').forEach(a=>{if(a.dataset.pg===pg)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('figs').hidden=pg==='learning'||pg==='household';$('tabs').hidden=pg==='household';
+  if(pg==='household'){renderSetup();updVisible()}
 }
 let askFns=[];
 function ask(title,body,btns){
@@ -614,7 +617,7 @@ function restoreData(raw,label){
   ask('Restore this backup?',`<p>This brings back <b>${esc(label)}</b>: household of ${esc(d.hh||3)}, budget ${money(+d.budget||0)}, favourites, what the planner had learned, and plans.</p><p class="mut" style="margin-top:10px">Your current data is backed up first, so you can switch back.</p>`,
    [{t:'Restore',cls:'pri',fn:()=>{makeBackup('Before restoring “'+label+'”');snap();S=Object.assign(blank(),d);settle();render();renderSetup();toast('Backup restored')}},{t:'Cancel'}]);
 }
-function render(){$('lede').textContent=`Pick 7 dinners for ${people(S.hh||3)} from this week's 14. The shopping list builds itself in Asda pack sizes, and recipes you keep skipping come up less often.`;renderTabs();ensureOffer(view);renderNights();renderOffer();renderShop();renderLearn();save()}
+function render(){$('lede').textContent=`Dinners for ${people(S.hh||3)}. Choose from this week's recipes on the Recipes page, or tap a night.`;renderTabs();ensureOffer(view);renderNights();renderOffer();renderShop();renderLearn();save()}
 
 function openPick(n,all){
   const w=wk(view);const cur=w.plan[n];
@@ -636,7 +639,6 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a],[data-k],[data-p],[data-pa]');if(!b)return;
   const sa=b.dataset.a,v=+b.dataset.v;
   if(sa==='settings'){location.hash='household';return}
-  if(sa==='back'){if(cameFromPlanner)history.back();else location.hash='planner';return}
   if(sa==='size')return setSize(v);
   if(sa==='upchk'){if(window.Android)Android.checkUpdates();toast('Checking GitHub…');return}
   if(sa==='bknow'){makeBackup('Saved by hand');renderSetup();toast('Backup saved');return}
@@ -688,8 +690,7 @@ $('bakGo').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&undo.length&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){S=JSON.parse(undo.pop());render();toast('Undone')}});
 
-let cameFromPlanner=false;
-window.addEventListener('hashchange',e=>{cameFromPlanner=location.hash==='#household'&&!/#household$/.test(e.oldURL);showView();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{showView();window.scrollTo(0,0)});
 S=load();settle();render();showView();
 window.claude?.hot?.snapshot?.(()=>({view}));
 }
